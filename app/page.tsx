@@ -179,11 +179,11 @@ export default function Page() {
   };
 
   return (
-    <div className="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+    <div className="bg-slate-50 text-slate-800 h-screen flex flex-col overflow-hidden">
       <div className="flex flex-col md:flex-row flex-1 overflow-hidden">
         <Sidebar lang={lang} onLangToggle={() => setLang((v) => (v === 'zh' ? 'en' : 'zh'))} labels={labels} onNavigate={scrollTo} />
 
-        <main ref={mainRef} className="flex-grow overflow-y-auto overflow-x-hidden bg-slate-50 w-full pb-20">
+        <main ref={mainRef} className="flex-grow overflow-y-auto overflow-x-hidden bg-slate-50 w-full pb-48">
           <div className="max-w-6xl mx-auto px-6 py-8 space-y-8">
             <section ref={sectionRefs.basics} id="basics" className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 relative overflow-hidden">
               <div className="absolute top-0 left-0 w-2 h-full bg-blue-500" />
@@ -208,9 +208,19 @@ export default function Page() {
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
                 <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
                   <h3 className="font-bold text-slate-800 mb-2 text-sm">{labels.card_notes}</h3>
-                  <div className="flex justify-between text-base font-mono bg-white p-2 rounded border border-blue-200">
+                  <div className="grid grid-cols-6 gap-2">
                     {notes.map((n) => (
-                      <span key={n}>{n}</span>
+                      <button
+                        key={n}
+                        onClick={() => {
+                          const targets = pianoNotes.filter((pn) => pn.note === n);
+                          highlight(targets.map((t) => t.index));
+                          setDisplayInfo(`${n} (All Octaves)`);
+                        }}
+                        className="bg-white border border-slate-200 rounded py-2 hover:bg-blue-50 hover:border-blue-300 hover:text-blue-600 transition-colors font-mono text-sm font-medium"
+                      >
+                        {n}
+                      </button>
                     ))}
                   </div>
                   <p className="text-xs text-slate-400 mt-2">1 2 3 4 5 6 7</p>
@@ -511,7 +521,7 @@ export default function Page() {
         </main>
       </div>
 
-      <footer className="h-40 bg-white border-t border-slate-200 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)] z-50 w-full flex-shrink-0 flex flex-col justify-center relative">
+      <footer className="fixed bottom-0 left-0 right-0 h-40 bg-white border-t border-slate-200 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)] z-50 flex flex-col justify-center">
         <div className="w-full h-32 overflow-x-auto overflow-y-hidden flex justify-center">
           <Piano
             notes={pianoNotes}
