@@ -41,12 +41,25 @@
         }
 
         /* Sidebar Transition */
-        aside { transition: width 0.3s ease; }
+        aside { transition: all 0.3s ease; }
         .nav-text { transition: opacity 0.2s ease, width 0.2s ease; white-space: nowrap; overflow: hidden; }
-        aside.collapsed { width: 5rem; }
-        aside.collapsed .nav-text { opacity: 0; width: 0; display: none; }
-        aside.collapsed .logo-text { display: none; }
-        aside.collapsed .nav-item { justify-content: center; padding-left: 0; padding-right: 0; }
+        
+        /* Desktop Styles */
+        @media (min-width: 768px) {
+            aside.collapsed { width: 5rem; }
+            aside.collapsed .nav-text { opacity: 0; width: 0; display: none; }
+            aside.collapsed .logo-text { display: none; }
+            aside.collapsed .nav-item { justify-content: center; padding-left: 0; padding-right: 0; }
+            aside.collapsed .sidebar-header { justify-content: center; }
+            .mobile-toggle { display: none; }
+        }
+
+        /* Mobile Styles */
+        @media (max-width: 767px) {
+            aside { width: 100%; height: auto; overflow: hidden; }
+            aside.collapsed { height: 4rem; } /* Only header visible */
+            aside.collapsed nav, aside.collapsed .bottom-actions { display: none; }
+        }
         
         .markdown-prose p { margin-bottom: 0.5em; }
         .markdown-prose ul { list-style-type: disc; padding-left: 1.2em; margin-bottom: 0.5em; }
@@ -56,16 +69,20 @@
 <body class="bg-slate-50 text-slate-800 font-sans leading-relaxed selection:bg-blue-100 overflow-hidden h-screen flex flex-col">
 
     <!-- TOP AREA: Sidebar + Main Content -->
-    <div class="flex flex-1 overflow-hidden relative w-full">
+    <div class="flex flex-col md:flex-row flex-1 overflow-hidden relative w-full">
         
         <!-- SIDEBAR -->
-        <aside id="sidebar" class="bg-slate-900 text-slate-300 flex flex-col w-64 h-full shadow-xl z-30 flex-shrink-0 transition-all duration-300 relative border-r border-slate-800">
+        <aside id="sidebar" class="bg-slate-900 text-slate-300 flex flex-col w-full md:w-64 h-auto md:h-full shadow-xl z-30 flex-shrink-0 transition-all duration-300 relative border-b md:border-b-0 md:border-r border-slate-800">
             <!-- Logo Area -->
-            <div class="h-16 flex items-center px-4 border-b border-slate-800 shrink-0 overflow-hidden">
-                <div class="flex items-center gap-3 w-full justify-center lg:justify-start sidebar-header">
+            <div class="h-16 flex items-center justify-between px-4 border-b border-slate-800 shrink-0 overflow-hidden">
+                <div class="flex items-center gap-3 sidebar-header">
                     <span class="text-2xl flex-shrink-0">🎹</span>
                     <span class="font-bold text-lg tracking-tight text-white logo-text whitespace-nowrap" data-i18n="app_title">乐理探索者</span>
                 </div>
+                <!-- Mobile Toggle -->
+                <button onclick="toggleSidebar()" class="mobile-toggle md:hidden text-slate-400 hover:text-white p-2">
+                    <i id="mobile-menu-icon" data-lucide="menu" class="w-6 h-6"></i>
+                </button>
             </div>
 
             <!-- Nav Links -->
@@ -93,7 +110,7 @@
             </nav>
 
             <!-- Bottom Actions -->
-            <div class="p-4 border-t border-slate-800 space-y-2 shrink-0">
+            <div class="bottom-actions p-4 border-t border-slate-800 space-y-2 shrink-0">
                 <!-- Language Toggle -->
                 <button onclick="toggleLanguage()" class="nav-item w-full flex items-center gap-3 px-2 py-2 text-sm hover:bg-slate-800 rounded transition text-blue-400">
                     <i data-lucide="languages" class="w-5 h-5 flex-shrink-0"></i>
@@ -596,6 +613,18 @@
             updateChordVisuals();
             renderIntervalTable();
             renderChordTypeButtons();
+
+            // Check for mobile and collapse immediately
+            if (window.innerWidth < 768) {
+                toggleSidebar(); // Collapse by default on mobile
+            } else {
+                // Auto collapse sidebar after 1 second on desktop to show it can be collapsed
+                setTimeout(() => {
+                    if (!isSidebarCollapsed) {
+                        toggleSidebar();
+                    }
+                }, 1000);
+            }
         }
 
         // --- I18N & LAYOUT ---
@@ -635,15 +664,18 @@
         function toggleSidebar() {
             const sidebar = document.getElementById('sidebar');
             const icon = document.getElementById('collapse-icon');
+            const mobileIcon = document.getElementById('mobile-menu-icon');
             
             isSidebarCollapsed = !isSidebarCollapsed;
             
             if (isSidebarCollapsed) {
                 sidebar.classList.add('collapsed');
                 icon.setAttribute('data-lucide', 'chevrons-right');
+                if(mobileIcon) mobileIcon.setAttribute('data-lucide', 'menu');
             } else {
                 sidebar.classList.remove('collapsed');
                 icon.setAttribute('data-lucide', 'chevrons-left');
+                if(mobileIcon) mobileIcon.setAttribute('data-lucide', 'x');
             }
             lucide.createIcons();
             // Trigger resize for charts
