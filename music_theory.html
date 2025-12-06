@@ -1,0 +1,1066 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>乐理探索者 | Music Theory Explorer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        
+        /* Piano Key Animations */
+        .key-white { transition: background-color 0.1s, transform 0.1s; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .key-white:active, .key-white.active { background-color: #93c5fd !important; transform: translateY(2px); box-shadow: inset 0 2px 4px rgba(0,0,0,0.1); }
+        
+        .key-black { transition: background-color 0.1s, transform 0.1s; box-shadow: 1px 2px 4px rgba(0,0,0,0.3); }
+        .key-black:active, .key-black.active { background-color: #3b82f6 !important; transform: translateY(2px); box-shadow: inset 0 1px 2px rgba(0,0,0,0.5); }
+        
+        /* Layout Utilities */
+        .chart-container {
+            position: relative;
+            width: 100%;
+            height: 250px;
+        }
+        
+        /* Pulse Animation */
+        @keyframes pulse-beat {
+            0% { transform: scale(1); opacity: 0.5; }
+            50% { transform: scale(1.2); opacity: 1; }
+            100% { transform: scale(1); opacity: 0.5; }
+        }
+        .beat-indicator.active {
+            animation: pulse-beat 0.2s ease-out;
+            background-color: #3b82f6;
+        }
+
+        /* Sidebar Transition */
+        aside { transition: width 0.3s ease; }
+        .nav-text { transition: opacity 0.2s ease, width 0.2s ease; white-space: nowrap; overflow: hidden; }
+        aside.collapsed { width: 5rem; }
+        aside.collapsed .nav-text { opacity: 0; width: 0; display: none; }
+        aside.collapsed .logo-text { display: none; }
+        aside.collapsed .nav-item { justify-content: center; padding-left: 0; padding-right: 0; }
+        
+        .markdown-prose p { margin-bottom: 0.5em; }
+        .markdown-prose ul { list-style-type: disc; padding-left: 1.2em; margin-bottom: 0.5em; }
+        .markdown-prose strong { color: #334155; font-weight: 700; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans leading-relaxed selection:bg-blue-100 overflow-hidden h-screen flex flex-col">
+
+    <!-- TOP AREA: Sidebar + Main Content -->
+    <div class="flex flex-1 overflow-hidden relative w-full">
+        
+        <!-- SIDEBAR -->
+        <aside id="sidebar" class="bg-slate-900 text-slate-300 flex flex-col w-64 h-full shadow-xl z-30 flex-shrink-0 transition-all duration-300 relative border-r border-slate-800">
+            <!-- Logo Area -->
+            <div class="h-16 flex items-center px-4 border-b border-slate-800 shrink-0 overflow-hidden">
+                <div class="flex items-center gap-3 w-full justify-center lg:justify-start sidebar-header">
+                    <span class="text-2xl flex-shrink-0">🎹</span>
+                    <span class="font-bold text-lg tracking-tight text-white logo-text whitespace-nowrap" data-i18n="app_title">乐理探索者</span>
+                </div>
+            </div>
+
+            <!-- Nav Links -->
+            <nav class="flex-1 overflow-y-auto py-4 space-y-1">
+                <button onclick="scrollToSection('basics')" class="nav-item w-full flex items-center gap-3 px-4 py-3 hover:bg-slate-800 hover:text-white transition group">
+                    <i data-lucide="piano" class="w-5 h-5 flex-shrink-0"></i>
+                    <span class="nav-text" data-i18n="nav_basics">基础 & 键盘</span>
+                </button>
+                <button onclick="scrollToSection('intervals')" class="nav-item w-full flex items-center gap-3 px-4 py-3 hover:bg-slate-800 hover:text-white transition group">
+                    <i data-lucide="ruler" class="w-5 h-5 flex-shrink-0"></i>
+                    <span class="nav-text" data-i18n="nav_intervals">音程</span>
+                </button>
+                <button onclick="scrollToSection('scales')" class="nav-item w-full flex items-center gap-3 px-4 py-3 hover:bg-slate-800 hover:text-white transition group">
+                    <i data-lucide="music" class="w-5 h-5 flex-shrink-0"></i>
+                    <span class="nav-text" data-i18n="nav_scales">调式</span>
+                </button>
+                <button onclick="scrollToSection('chords')" class="nav-item w-full flex items-center gap-3 px-4 py-3 hover:bg-slate-800 hover:text-white transition group">
+                    <i data-lucide="layers" class="w-5 h-5 flex-shrink-0"></i>
+                    <span class="nav-text" data-i18n="nav_chords">和弦</span>
+                </button>
+                <button onclick="scrollToSection('rhythm')" class="nav-item w-full flex items-center gap-3 px-4 py-3 hover:bg-slate-800 hover:text-white transition group">
+                    <i data-lucide="clock" class="w-5 h-5 flex-shrink-0"></i>
+                    <span class="nav-text" data-i18n="nav_rhythm">节奏</span>
+                </button>
+            </nav>
+
+            <!-- Bottom Actions -->
+            <div class="p-4 border-t border-slate-800 space-y-2 shrink-0">
+                <!-- Language Toggle -->
+                <button onclick="toggleLanguage()" class="nav-item w-full flex items-center gap-3 px-2 py-2 text-sm hover:bg-slate-800 rounded transition text-blue-400">
+                    <i data-lucide="languages" class="w-5 h-5 flex-shrink-0"></i>
+                    <span class="nav-text font-medium" id="lang-label">English</span>
+                </button>
+                
+                <!-- Collapse Toggle -->
+                <button onclick="toggleSidebar()" class="nav-item w-full flex items-center gap-3 px-2 py-2 text-sm hover:bg-slate-800 rounded transition text-slate-400">
+                    <i id="collapse-icon" data-lucide="chevrons-left" class="w-5 h-5 flex-shrink-0"></i>
+                    <span class="nav-text" data-i18n="collapse_menu">收起菜单</span>
+                </button>
+            </div>
+        </aside>
+
+        <!-- MAIN SCROLLABLE AREA -->
+        <main class="flex-grow overflow-y-auto overflow-x-hidden bg-slate-50 w-full pb-20" id="main-scroll-area">
+            <div class="max-w-6xl mx-auto px-6 py-8 space-y-8">
+
+                <!-- SECTION 1: Basics -->
+                <section id="basics" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 relative overflow-hidden">
+                    <div class="absolute top-0 left-0 w-2 h-full bg-blue-500"></div>
+                    <div class="mb-4">
+                        <h2 class="text-2xl font-bold text-slate-900 mb-2 flex items-center gap-2">
+                            <span data-i18n="title_basics">🎹 钢琴键盘与基础</span>
+                        </h2>
+                        <p class="text-slate-600 text-sm mb-4" data-i18n="desc_basics">标准钢琴有88个键。所有的乐理概念都可以在键盘上找到答案。</p>
+                        <!-- Instruction -->
+                        <div class="bg-blue-50 border border-blue-200 rounded-lg p-3 flex items-center gap-3 text-blue-700 text-sm">
+                            <i data-lucide="arrow-down-circle" class="w-5 h-5"></i>
+                            <span data-i18n="piano_instruction">请使用屏幕最下方的固定钢琴键盘进行查看和交互。上方操作的结果也会在那里显示。</span>
+                        </div>
+                    </div>
+
+                    <!-- Inline Piano (Visual Only) -->
+                    <div class="w-full overflow-x-auto pb-4 mb-4 scrollbar-thin">
+                        <div class="piano-surface relative h-32 select-none mx-auto" style="width: 840px; min-width: 840px;">
+                            <!-- Populated by JS -->
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
+                        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                            <h3 class="font-bold text-slate-800 mb-2 text-sm" data-i18n="card_notes">音名系统</h3>
+                            <div class="flex justify-between text-base font-mono bg-white p-2 rounded border border-blue-200">
+                                <span>C</span><span>D</span><span>E</span><span>F</span><span>G</span><span>A</span><span>B</span>
+                            </div>
+                            <p class="text-xs text-slate-400 mt-2">1 2 3 4 5 6 7</p>
+                        </div>
+                        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                            <h3 class="font-bold text-slate-800 mb-2 text-sm" data-i18n="card_steps">全音与半音</h3>
+                            <ul class="text-xs space-y-1 text-slate-700">
+                                <li><span class="font-bold" data-i18n="semitone">半音:</span> <span data-i18n="semitone_desc">相邻两键</span></li>
+                                <li><span class="font-bold" data-i18n="wholetone">全音:</span> <span data-i18n="wholetone_desc">隔一个键</span></li>
+                            </ul>
+                        </div>
+                         <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 flex flex-col justify-between">
+                            <div>
+                                <h3 class="font-bold text-slate-800 mb-1 text-sm" data-i18n="card_selection">当前选择</h3>
+                                <div id="display-info" class="text-xs text-gray-500 font-mono" data-i18n="selection_placeholder">点击下方键盘</div>
+                            </div>
+                            <button onclick="resetPiano()" class="self-end text-xs bg-white border border-slate-300 px-3 py-1 rounded hover:bg-slate-100" data-i18n="btn_reset">重置键盘</button>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- SECTION 2: Intervals -->
+                <section id="intervals" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 flex flex-col">
+                        <div class="flex justify-between items-center mb-4">
+                            <h2 class="text-xl font-bold text-slate-900 flex items-center gap-2">
+                                <span class="text-amber-500">📏</span> <span data-i18n="title_intervals">音程 (Intervals)</span>
+                            </h2>
+                            <button onclick="generateAIQuiz('interval')" class="flex items-center gap-1 bg-amber-100 text-amber-700 px-3 py-1 rounded-full text-xs font-bold hover:bg-amber-200 transition border border-amber-200">
+                                <i data-lucide="sparkles" class="w-3 h-3"></i> <span data-i18n="btn_quiz">生成练习</span>
+                            </button>
+                        </div>
+                        
+                        <div class="flex gap-2 items-end mb-4 bg-slate-50 p-3 rounded-xl">
+                            <div class="flex-1">
+                                <label class="block text-xs font-bold text-slate-500 uppercase mb-1" data-i18n="label_root">根音</label>
+                                <select id="interval-root" class="w-full bg-white border border-slate-300 rounded px-2 py-1 text-sm focus:ring-1 focus:ring-amber-500 outline-none"></select>
+                            </div>
+                            <div class="flex-1">
+                                <label class="block text-xs font-bold text-slate-500 uppercase mb-1" data-i18n="label_top">冠音</label>
+                                <select id="interval-second" class="w-full bg-white border border-slate-300 rounded px-2 py-1 text-sm focus:ring-1 focus:ring-amber-500 outline-none"></select>
+                            </div>
+                            <button onclick="calcInterval()" class="bg-amber-500 hover:bg-amber-600 text-white px-3 py-1 rounded text-sm font-medium transition" data-i18n="btn_calc">计算</button>
+                        </div>
+
+                        <div id="interval-result" class="hidden animate-fade-in mb-4">
+                            <div class="flex items-center gap-3">
+                                <div class="text-3xl font-bold text-slate-800" id="interval-name">--</div>
+                                <div class="text-xs px-2 py-1 bg-amber-100 text-amber-800 rounded-full"><span id="interval-semitones">--</span> <span data-i18n="unit_semitones">半音</span></div>
+                            </div>
+                            <p class="text-sm text-slate-500 mt-1" id="interval-desc">--</p>
+                        </div>
+
+                        <!-- AI Quiz -->
+                        <div id="interval-quiz-container" class="hidden mt-auto p-4 bg-amber-50 border border-amber-200 rounded-lg relative">
+                            <h4 class="text-xs font-bold text-amber-800 mb-2 flex items-center gap-1"><i data-lucide="brain-circuit" class="w-3 h-3"></i> AI Quiz</h4>
+                            <div id="interval-quiz-content" class="text-sm text-slate-700 mb-2 min-h-[30px] markdown-prose"></div>
+                            <button onclick="toggleQuizAnswer('interval')" class="text-xs text-amber-600 underline hover:text-amber-800" data-i18n="btn_toggle_answer">显示/隐藏答案</button>
+                            <div id="interval-quiz-answer" class="hidden mt-2 p-2 bg-white rounded border border-amber-100 text-xs text-slate-600 markdown-prose"></div>
+                            <div id="interval-quiz-loading" class="absolute inset-0 bg-white/80 backdrop-blur-sm flex items-center justify-center rounded-lg hidden">
+                                <i data-lucide="loader-2" class="animate-spin w-5 h-5 text-amber-500"></i>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 overflow-hidden">
+                        <h3 class="font-bold text-slate-800 mb-4 text-sm" data-i18n="title_interval_ref">度数速查</h3>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-xs text-left">
+                                <thead class="bg-slate-50 text-slate-500">
+                                    <tr>
+                                        <th class="p-2" data-i18n="th_degree">度数</th>
+                                        <th class="p-2" data-i18n="th_name">名称</th>
+                                        <th class="p-2 text-right" data-i18n="th_semitones">半音</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100" id="interval-table-body">
+                                    <!-- JS Populated -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- SECTION 3: Scales -->
+                <section id="scales" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+                    <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6">
+                        <div>
+                            <h2 class="text-xl font-bold text-slate-900 flex items-center gap-2">
+                                <span class="text-emerald-500">🎼</span> <span data-i18n="title_scales">自然调式 (Natural Scales)</span>
+                            </h2>
+                        </div>
+                        <div class="flex gap-2 mt-2 md:mt-0 items-center flex-wrap">
+                            <button onclick="generateAIQuiz('scale')" class="mr-2 flex items-center gap-1 bg-emerald-100 text-emerald-700 px-3 py-1 rounded-full text-xs font-bold hover:bg-emerald-200 transition border border-emerald-200">
+                                <i data-lucide="sparkles" class="w-3 h-3"></i> <span data-i18n="btn_quiz">生成练习</span>
+                            </button>
+                            <select id="scale-root" class="bg-slate-50 border border-slate-300 rounded px-2 py-1 text-sm outline-none"></select>
+                            <select id="scale-type" class="bg-slate-50 border border-slate-300 rounded px-2 py-1 text-sm outline-none">
+                                <option value="major" data-i18n="opt_major">自然大调</option>
+                                <option value="minor" data-i18n="opt_minor">自然小调</option>
+                            </select>
+                            <button onclick="showScale()" class="bg-emerald-500 hover:bg-emerald-600 text-white px-3 py-1 rounded text-sm transition" data-i18n="btn_show">显示</button>
+                        </div>
+                    </div>
+
+                     <!-- AI Quiz Display (Scales) -->
+                     <div id="scale-quiz-container" class="hidden mb-6 p-4 bg-emerald-50 border border-emerald-200 rounded-lg relative">
+                        <h4 class="text-xs font-bold text-emerald-800 mb-2 flex items-center gap-1"><i data-lucide="brain-circuit" class="w-3 h-3"></i> AI Quiz</h4>
+                        <div id="scale-quiz-content" class="text-sm text-slate-700 mb-2 min-h-[30px] markdown-prose"></div>
+                        <button onclick="toggleQuizAnswer('scale')" class="text-xs text-emerald-600 underline hover:text-emerald-800" data-i18n="btn_toggle_answer">显示/隐藏答案</button>
+                        <div id="scale-quiz-answer" class="hidden mt-2 p-2 bg-white rounded border border-emerald-100 text-xs text-slate-600 markdown-prose"></div>
+                        <div id="scale-quiz-loading" class="absolute inset-0 bg-white/80 backdrop-blur-sm flex items-center justify-center rounded-lg hidden">
+                            <i data-lucide="loader-2" class="animate-spin w-5 h-5 text-emerald-500"></i>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="bg-slate-50 rounded-xl p-5 border border-slate-100">
+                            <h4 class="font-bold text-sm text-slate-700 mb-3" data-i18n="subtitle_notes">音阶构成</h4>
+                            <div id="scale-display" class="flex flex-wrap gap-2">
+                                <span class="text-gray-400 text-sm italic" data-i18n="msg_click_show">请点击“显示”</span>
+                            </div>
+                        </div>
+                        <div class="bg-slate-50 rounded-xl p-5 border border-slate-100">
+                            <h4 class="font-bold text-sm text-slate-700 mb-3" data-i18n="subtitle_structure">音程结构</h4>
+                            <div class="chart-container" style="height: 150px;">
+                                <canvas id="scaleChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- SECTION 4: Chords -->
+                <section id="chords" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-xl font-bold text-slate-900 flex items-center gap-2">
+                            <span class="text-purple-500">🎹</span> <span data-i18n="title_chords">和弦 (Chords)</span>
+                        </h2>
+                         <button onclick="analyzeChordAI()" class="flex items-center gap-1 bg-purple-100 text-purple-700 px-3 py-1 rounded-full text-xs font-bold hover:bg-purple-200 transition border border-purple-200">
+                            <i data-lucide="sparkles" class="w-3 h-3"></i> <span data-i18n="btn_analyze">AI 分析</span>
+                        </button>
+                    </div>
+
+                    <!-- AI Analysis Result -->
+                    <div id="chord-ai-result" class="hidden mb-6 p-4 bg-purple-50 border border-purple-200 rounded-lg relative">
+                        <h4 class="text-xs font-bold text-purple-800 mb-2 flex items-center gap-1"><i data-lucide="bot" class="w-3 h-3"></i> AI Analysis</h4>
+                        <div id="chord-ai-content" class="text-sm text-slate-700 markdown-prose"></div>
+                        <div id="chord-ai-loading" class="absolute inset-0 bg-white/80 backdrop-blur-sm flex items-center justify-center rounded-lg hidden">
+                            <i data-lucide="loader-2" class="animate-spin w-5 h-5 text-purple-500"></i>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                        <!-- Controls -->
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-500 uppercase mb-2" data-i18n="label_root">根音</label>
+                                <div class="flex flex-wrap gap-2" id="chord-root-container"></div>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-500 uppercase mb-2" data-i18n="label_quality">性质</label>
+                                <div class="grid grid-cols-2 gap-2" id="chord-types-container">
+                                    <!-- JS Populated for translation ease -->
+                                </div>
+                            </div>
+                             <div>
+                                <label class="block text-xs font-bold text-slate-500 uppercase mb-2" data-i18n="label_inversion">转位</label>
+                                <div class="flex gap-2">
+                                    <button onclick="setInversion(0)" class="inv-btn bg-purple-600 text-white px-3 py-1 rounded text-xs flex-1 transition" data-i18n="inv_root">原位</button>
+                                    <button onclick="setInversion(1)" class="inv-btn bg-slate-100 text-slate-600 px-3 py-1 rounded text-xs flex-1 hover:bg-purple-100 transition" data-i18n="inv_1st">第一转位</button>
+                                    <button onclick="setInversion(2)" class="inv-btn bg-slate-100 text-slate-600 px-3 py-1 rounded text-xs flex-1 hover:bg-purple-100 transition" data-i18n="inv_2nd">第二转位</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Display -->
+                        <div class="lg:col-span-2 bg-slate-50 rounded-xl p-6 border border-slate-100 flex flex-col justify-center items-center">
+                            <div id="chord-name-display" class="text-5xl font-black text-slate-800 mb-4 tracking-tighter">C</div>
+                            <div id="chord-notes-display" class="flex gap-4 text-lg text-slate-600 font-mono mb-6">
+                                <span>C</span><span>E</span><span>G</span>
+                            </div>
+                            <div class="w-full bg-white p-4 rounded-lg border border-slate-200 text-sm text-slate-500 text-center">
+                                <p id="chord-formula-display">Root + Maj3 + Min3</p>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- SECTION 5: Rhythm -->
+                <section id="rhythm" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+                    <h2 class="text-xl font-bold text-slate-900 mb-6 flex items-center gap-2">
+                        <span class="text-rose-500">🥁</span> <span data-i18n="title_rhythm">节奏 (Rhythm)</span>
+                    </h2>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                        <!-- BPM Tool -->
+                        <div>
+                            <div class="bg-slate-900 text-white rounded-xl p-6 text-center mb-4">
+                                <div class="text-xs uppercase tracking-widest text-slate-400 mb-1">TEMPO (BPM)</div>
+                                <div class="text-5xl font-black font-mono mb-4 text-rose-400" id="bpm-display">60</div>
+                                <input type="range" min="40" max="200" value="60" class="w-full mb-4 accent-rose-500 cursor-pointer" id="bpm-slider" oninput="updateBPM(this.value)">
+                                <div class="flex justify-center gap-4 items-center">
+                                    <button id="play-btn" onclick="toggleMetronome()" class="bg-rose-600 hover:bg-rose-700 text-white px-8 py-2 rounded-full font-bold transition shadow-lg shadow-rose-900/50" data-i18n="btn_play">播放</button>
+                                    <div id="beat-light" class="w-8 h-8 rounded-full bg-slate-700 border-2 border-slate-600 transition-colors beat-indicator"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Note Values Chart -->
+                        <div>
+                            <h3 class="font-bold text-slate-700 mb-4 text-sm" data-i18n="subtitle_duration">音符时值比例 (4/4拍)</h3>
+                            <div class="chart-container" style="height: 200px;">
+                                <canvas id="rhythmChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+            </div>
+        </main>
+    </div>
+
+    <!-- GLOBAL PIANO FOOTER (Fixed at bottom, spans full width) -->
+    <footer id="piano-footer" class="h-40 bg-white border-t border-slate-200 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)] z-50 w-full flex-shrink-0 flex flex-col justify-center relative">
+        <!-- Piano Surface -->
+        <div class="w-full h-32 overflow-x-auto overflow-y-hidden scrollbar-thin flex justify-center">
+             <div class="piano-surface relative h-full select-none" style="width: 840px; min-width: 840px;">
+                 <!-- Populated by JS -->
+             </div>
+        </div>
+    </footer>
+
+    <!-- Floating AI Tutor Button (Positioned above footer) -->
+    <button id="ai-tutor-btn" onclick="toggleAIChat()" class="fixed bottom-48 right-6 w-12 h-12 bg-blue-600 hover:bg-blue-700 text-white rounded-full shadow-xl flex items-center justify-center transition-transform hover:scale-110 z-50 group">
+        <i data-lucide="bot" class="w-6 h-6"></i>
+        <span class="absolute right-full mr-3 bg-slate-800 text-white text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition whitespace-nowrap" data-i18n="btn_ai_tutor">AI 助教</span>
+    </button>
+
+    <!-- AI Chat Window -->
+    <div id="ai-chat-window" class="fixed bottom-64 right-6 w-80 md:w-96 h-[450px] bg-white rounded-xl shadow-2xl border border-slate-200 z-50 flex flex-col hidden transform transition-all duration-300 origin-bottom-right">
+        <div class="bg-blue-600 text-white p-3 rounded-t-xl flex justify-between items-center shrink-0">
+            <div class="flex items-center gap-2">
+                <i data-lucide="sparkles" class="w-4 h-4"></i>
+                <h3 class="font-bold text-sm" data-i18n="title_ai_chat">AI 乐理助教</h3>
+            </div>
+            <button onclick="toggleAIChat()" class="hover:bg-blue-700 p-1 rounded"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+        
+        <div id="chat-messages" class="flex-grow overflow-y-auto p-4 space-y-3 bg-slate-50">
+            <div class="flex gap-2">
+                <div class="w-6 h-6 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0 text-xs">🤖</div>
+                <div class="bg-white p-2 rounded-r-lg rounded-bl-lg shadow-sm border border-slate-100 text-xs text-slate-700" data-i18n="msg_ai_intro">
+                    你好！我是你的 AI 乐理助教。有什么关于乐理的问题都可以问我。
+                </div>
+            </div>
+        </div>
+
+        <div class="p-3 border-t border-slate-200 bg-white rounded-b-xl shrink-0">
+            <div class="flex gap-2">
+                <input type="text" id="chat-input" placeholder="..." class="flex-grow border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500" onkeypress="handleChatKey(event)">
+                <button onclick="sendChatMessage()" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-2 rounded-lg transition disabled:bg-slate-400" id="send-btn">
+                    <i data-lucide="send" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const apiKey = ""; // USER MUST FILL THIS
+
+        // --- GLOBAL DOM ELEMENTS ---
+        const displayInfo = document.getElementById('display-info');
+
+        // --- I18N DATA ---
+        const i18nData = {
+            zh: {
+                app_title: "乐理探索者",
+                nav_basics: "基础 & 键盘",
+                nav_intervals: "音程",
+                nav_scales: "调式",
+                nav_chords: "和弦",
+                nav_rhythm: "节奏",
+                collapse_menu: "收起菜单",
+                expand_menu: "展开菜单",
+                
+                title_basics: "🎹 钢琴键盘与基础",
+                desc_basics: "标准钢琴有88个键。所有的乐理概念都可以在键盘上找到答案。",
+                piano_instruction: "请使用屏幕最下方的固定钢琴键盘进行查看和交互。上方操作的结果也会在那里显示。",
+                card_notes: "音名系统",
+                card_steps: "全音与半音",
+                card_selection: "当前选择",
+                selection_placeholder: "点击下方键盘",
+                btn_reset: "重置键盘",
+                semitone: "半音:", semitone_desc: "相邻两键",
+                wholetone: "全音:", wholetone_desc: "隔一个键",
+
+                title_intervals: "音程 (Intervals)",
+                btn_quiz: "生成练习",
+                label_root: "根音",
+                label_top: "冠音",
+                btn_calc: "计算",
+                unit_semitones: "半音",
+                btn_toggle_answer: "显示/隐藏答案",
+                title_interval_ref: "度数速查表",
+                th_degree: "度数", th_name: "名称", th_semitones: "半音数",
+
+                title_scales: "自然调式 (Scales)",
+                opt_major: "自然大调 (Major)",
+                opt_minor: "自然小调 (Minor)",
+                btn_show: "显示",
+                subtitle_notes: "音阶构成",
+                msg_click_show: "请点击“显示”",
+                subtitle_structure: "音程结构",
+
+                title_chords: "和弦 (Chords)",
+                btn_analyze: "AI 分析",
+                label_quality: "性质",
+                label_inversion: "转位",
+                inv_root: "原位", inv_1st: "第一转位", inv_2nd: "第二转位",
+                
+                title_rhythm: "节奏 (Rhythm)",
+                btn_play: "播放",
+                btn_stop: "停止",
+                subtitle_duration: "音符时值比例 (4/4拍)",
+
+                btn_ai_tutor: "AI 助教",
+                title_ai_chat: "AI 乐理助教",
+                msg_ai_intro: "你好！我是你的 AI 乐理助教。有什么关于乐理的问题都可以问我。",
+                ai_prompt_prefix: "请用简洁、生动的中文回答乐理问题："
+            },
+            en: {
+                app_title: "Theory Explorer",
+                nav_basics: "Basics & Keys",
+                nav_intervals: "Intervals",
+                nav_scales: "Scales",
+                nav_chords: "Chords",
+                nav_rhythm: "Rhythm",
+                collapse_menu: "Collapse",
+                expand_menu: "Expand",
+
+                title_basics: "🎹 Keyboard & Basics",
+                desc_basics: "Standard piano has 88 keys. All theory concepts map here.",
+                piano_instruction: "Use the fixed Piano Keyboard at the bottom for interaction. Visuals will appear there.",
+                card_notes: "Note Names",
+                card_steps: "Steps",
+                card_selection: "Selection",
+                selection_placeholder: "Click keyboard below",
+                btn_reset: "Reset Keys",
+                semitone: "Half Step:", semitone_desc: "Adjacent keys",
+                wholetone: "Whole Step:", wholetone_desc: "Skip one key",
+
+                title_intervals: "Intervals",
+                btn_quiz: "AI Quiz",
+                label_root: "Root",
+                label_top: "Top",
+                btn_calc: "Calculate",
+                unit_semitones: "semitones",
+                btn_toggle_answer: "Show/Hide Answer",
+                title_interval_ref: "Interval Reference",
+                th_degree: "Degree", th_name: "Name", th_semitones: "Semitones",
+
+                title_scales: "Natural Scales",
+                opt_major: "Major",
+                opt_minor: "Minor",
+                btn_show: "Show",
+                subtitle_notes: "Notes",
+                msg_click_show: "Click 'Show'",
+                subtitle_structure: "Interval Structure",
+
+                title_chords: "Chords",
+                btn_analyze: "AI Analyze",
+                label_quality: "Quality",
+                label_inversion: "Inversion",
+                inv_root: "Root Pos", inv_1st: "1st Inv", inv_2nd: "2nd Inv",
+                
+                title_rhythm: "Rhythm",
+                btn_play: "Play",
+                btn_stop: "Stop",
+                subtitle_duration: "Note Values (4/4)",
+
+                btn_ai_tutor: "AI Tutor",
+                title_ai_chat: "AI Music Tutor",
+                msg_ai_intro: "Hello! I am your AI Music Theory Tutor. Ask me anything.",
+                ai_prompt_prefix: "Please answer this music theory question concisely in English:"
+            }
+        };
+
+        const intervalData = {
+            zh: [
+                {deg: "1度", name: "纯一度", semi: 0},
+                {deg: "2度", name: "小二度 / 大二度", semi: "1 / 2"},
+                {deg: "3度", name: "小三度 / 大三度", semi: "3 / 4"},
+                {deg: "4度", name: "纯四度", semi: 5},
+                {deg: "5度", name: "减五 / 纯五", semi: "6 / 7"},
+                {deg: "8度", name: "纯八度", semi: 12},
+            ],
+            en: [
+                {deg: "1st", name: "Perfect Unison", semi: 0},
+                {deg: "2nd", name: "Minor / Major", semi: "1 / 2"},
+                {deg: "3rd", name: "Minor / Major", semi: "3 / 4"},
+                {deg: "4th", name: "Perfect 4th", semi: 5},
+                {deg: "5th", name: "Dim / Perfect 5th", semi: "6 / 7"},
+                {deg: "8ve", name: "Perfect Octave", semi: 12},
+            ]
+        };
+
+        const chordTypes = [
+            {val: 'major', zh: '大三 (Major)', en: 'Major'},
+            {val: 'minor', zh: '小三 (Minor)', en: 'Minor'},
+            {val: 'dim', zh: '减三 (Dim)', en: 'Diminished'},
+            {val: 'aug', zh: '增三 (Aug)', en: 'Augmented'},
+            {val: 'maj7', zh: '大七 (Maj7)', en: 'Major 7'},
+            {val: '7', zh: '属七 (7)', en: 'Dominant 7'},
+            {val: 'm7', zh: '小七 (m7)', en: 'Minor 7'}
+        ];
+
+        let currentLang = 'zh';
+
+        // --- CORE LOGIC ---
+        const notes = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+        const pianoNotes = [];
+        const startOctave = 2;
+        const endOctave = 5;
+        
+        for (let o = startOctave; o <= endOctave; o++) {
+            notes.forEach(n => pianoNotes.push({ note: n, octave: o, id: `${n}${o}` }));
+        }
+
+        let currentChordRoot = 'C';
+        let currentChordType = 'major';
+        let currentInversion = 0;
+        let isSidebarCollapsed = false;
+
+        const chordFormulas = {
+            'major': { intervals: [0, 4, 7], desc_zh: '根音 + 大三度 + 小三度', desc_en: 'Root + Maj3 + Min3' },
+            'minor': { intervals: [0, 3, 7], desc_zh: '根音 + 小三度 + 大三度', desc_en: 'Root + Min3 + Maj3' },
+            'dim': { intervals: [0, 3, 6], desc_zh: '根音 + 小三度 + 小三度', desc_en: 'Root + Min3 + Min3' },
+            'aug': { intervals: [0, 4, 8], desc_zh: '根音 + 大三度 + 大三度', desc_en: 'Root + Maj3 + Maj3' },
+            'maj7': { intervals: [0, 4, 7, 11], desc_zh: '大三和弦 + 大三度', desc_en: 'Maj Triad + Maj3' },
+            '7': { intervals: [0, 4, 7, 10], desc_zh: '大三和弦 + 小三度', desc_en: 'Maj Triad + Min3' },
+            'm7': { intervals: [0, 3, 7, 10], desc_zh: '小三和弦 + 小三度', desc_en: 'Min Triad + Min3' }
+        };
+
+        const scalePatterns = {
+            'major': [0, 2, 4, 5, 7, 9, 11, 12],
+            'minor': [0, 2, 3, 5, 7, 8, 10, 12]
+        };
+
+        function init() {
+            renderPiano();
+            initSelects();
+            initChordButtons();
+            initRhythmChart();
+            initScaleChart();
+            lucide.createIcons();
+            updateChordVisuals();
+            renderIntervalTable();
+            renderChordTypeButtons();
+        }
+
+        // --- I18N & LAYOUT ---
+        function toggleLanguage() {
+            currentLang = currentLang === 'zh' ? 'en' : 'zh';
+            document.getElementById('lang-label').textContent = currentLang === 'zh' ? 'English' : '中文';
+            updateTexts();
+            renderIntervalTable();
+            renderChordTypeButtons(); // Re-render chord buttons for lang
+            
+            // Update Select Options Text
+            const majText = i18nData[currentLang].opt_major;
+            const minText = i18nData[currentLang].opt_minor;
+            document.querySelector("#scale-type option[value='major']").textContent = majText;
+            document.querySelector("#scale-type option[value='minor']").textContent = minText;
+            
+            updateChordVisuals(); // Refresh chord description
+            
+            // Update Chart Label
+            if(rhythmChartInstance) {
+                rhythmChartInstance.data.datasets[0].label = currentLang === 'zh' ? '拍数 (Beats)' : 'Beats';
+                rhythmChartInstance.update();
+            }
+        }
+
+        function updateTexts() {
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                if (i18nData[currentLang][key]) {
+                    el.textContent = i18nData[currentLang][key];
+                }
+            });
+            // Also update input placeholders if any
+             document.getElementById('chat-input').placeholder = currentLang === 'zh' ? "输入问题..." : "Type a question...";
+        }
+
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const icon = document.getElementById('collapse-icon');
+            
+            isSidebarCollapsed = !isSidebarCollapsed;
+            
+            if (isSidebarCollapsed) {
+                sidebar.classList.add('collapsed');
+                icon.setAttribute('data-lucide', 'chevrons-right');
+            } else {
+                sidebar.classList.remove('collapsed');
+                icon.setAttribute('data-lucide', 'chevrons-left');
+            }
+            lucide.createIcons();
+            // Trigger resize for charts
+            setTimeout(() => {
+                if(rhythmChartInstance) rhythmChartInstance.resize();
+                if(scaleChartInstance) scaleChartInstance.resize();
+            }, 300);
+        }
+
+        function scrollToSection(id) {
+            document.getElementById('main-scroll-area').scrollTo({
+                top: document.getElementById(id).offsetTop - 20,
+                behavior: 'smooth'
+            });
+        }
+
+        // --- COMPONENTS RENDER ---
+        function renderIntervalTable() {
+            const tbody = document.getElementById('interval-table-body');
+            tbody.innerHTML = intervalData[currentLang].map(row => `
+                <tr>
+                    <td class="p-2 font-mono text-xs">${row.deg}</td>
+                    <td class="p-2">${row.name}</td>
+                    <td class="p-2 text-right text-slate-400 font-mono">${row.semi}</td>
+                </tr>
+            `).join('');
+        }
+
+        function renderChordTypeButtons() {
+            const container = document.getElementById('chord-types-container');
+            container.innerHTML = chordTypes.map(t => `
+                <button onclick="setChordType('${t.val}')" 
+                    class="chord-type-btn px-2 py-1 rounded border border-slate-200 text-xs hover:bg-purple-50 text-left transition ${currentChordType === t.val ? 'bg-purple-50 border-purple-300 text-purple-700' : ''}">
+                    ${currentLang === 'zh' ? t.zh : t.en}
+                </button>
+            `).join('');
+        }
+
+        // --- PIANO ---
+        function renderPiano() {
+            // Render to ALL piano surfaces (both inline and global)
+            const surfaces = document.querySelectorAll('.piano-surface');
+            surfaces.forEach(container => {
+                container.innerHTML = '';
+                let whiteKeyCount = 0;
+                
+                pianoNotes.forEach((noteObj, index) => {
+                    const isBlack = noteObj.note.includes('#');
+                    const key = document.createElement('div');
+                    
+                    if (!isBlack) {
+                        key.className = `key-white absolute top-0 h-full border border-slate-300 rounded-b bg-white cursor-pointer hover:bg-slate-50 z-10 flex items-end justify-center pb-2 text-xs text-slate-400 font-mono shadow-sm`;
+                        key.style.width = '30px';
+                        key.style.left = `${whiteKeyCount * 30}px`;
+                        key.textContent = noteObj.note;
+                        key.dataset.index = index;
+                        key.id = `key-${index}-${container === surfaces[0] ? 'top' : 'bot'}`; // Unique ID logic if needed, but class based selection is better for sync
+                        
+                        // We use a custom attribute to sync them
+                        key.setAttribute('data-global-index', index);
+                        
+                        key.onclick = () => playNote(index, noteObj.note);
+                        container.appendChild(key);
+                        whiteKeyCount++;
+                    } else {
+                        const positionIndex = whiteKeyCount - 1; 
+                        key.className = `key-black absolute top-0 h-20 w-5 bg-slate-800 rounded-b cursor-pointer z-20 hover:bg-slate-700 shadow-md`;
+                        key.style.left = `${(positionIndex * 30) + 18}px`;
+                        key.dataset.index = index;
+                        key.setAttribute('data-global-index', index);
+                        
+                        key.onclick = () => playNote(index, noteObj.note);
+                        container.appendChild(key);
+                    }
+                });
+            });
+        }
+
+        function highlightKeys(indices) {
+            // Reset all keys in all pianos
+            document.querySelectorAll('.key-white').forEach(k => { k.style.backgroundColor = ''; k.classList.remove('active'); });
+            document.querySelectorAll('.key-black').forEach(k => { k.style.backgroundColor = ''; k.classList.remove('active'); });
+            
+            // Highlight target keys in all pianos
+            indices.forEach(idx => {
+                const keys = document.querySelectorAll(`[data-global-index="${idx}"]`);
+                keys.forEach(key => {
+                    key.style.backgroundColor = key.classList.contains('key-white') ? '#93c5fd' : '#3b82f6';
+                    key.classList.add('active');
+                });
+            });
+        }
+
+        function playNote(index, noteName) {
+            highlightKeys([index]);
+            document.getElementById('display-info').innerHTML = `<span class="font-bold text-slate-800">${noteName}</span>`;
+        }
+        
+        function resetPiano() {
+             highlightKeys([]);
+             document.getElementById('display-info').innerHTML = `<span class="text-xs text-gray-500">${i18nData[currentLang].selection_placeholder}</span>`;
+        }
+
+        // --- SELECTS & BUTTONS ---
+        function initSelects() {
+            const rootSel = document.getElementById('interval-root');
+            const secSel = document.getElementById('interval-second');
+            const scaleRootSel = document.getElementById('scale-root');
+            notes.forEach((n, i) => {
+                rootSel.add(new Option(n, i));
+                secSel.add(new Option(n, i));
+                scaleRootSel.add(new Option(n, n));
+            });
+            secSel.value = 7;
+        }
+        
+        function initChordButtons() {
+            const container = document.getElementById('chord-root-container');
+            notes.forEach(n => {
+                const btn = document.createElement('button');
+                btn.className = `w-7 h-7 flex items-center justify-center rounded text-xs font-bold border transition ${n === 'C' ? 'bg-purple-600 text-white border-purple-600' : 'bg-white text-slate-600 border-slate-200 hover:border-purple-300'}`;
+                btn.textContent = n;
+                btn.onclick = () => {
+                    Array.from(container.children).forEach(c => c.className = `w-7 h-7 flex items-center justify-center rounded text-xs font-bold border transition bg-white text-slate-600 border-slate-200 hover:border-purple-300`);
+                    btn.className = `w-7 h-7 flex items-center justify-center rounded text-xs font-bold border transition bg-purple-600 text-white border-purple-600`;
+                    currentChordRoot = n;
+                    updateChordVisuals();
+                };
+                container.appendChild(btn);
+            });
+        }
+
+        // --- LOGIC ---
+        function calcInterval() {
+            const r = parseInt(document.getElementById('interval-root').value);
+            const t = parseInt(document.getElementById('interval-second').value);
+            let dist = t - r;
+            if (dist < 0) dist += 12;
+            
+            const intervalNamesZh = ['纯一度', '小二度', '大二度', '小三度', '大三度', '纯四度', '减五/增四', '纯五度', '小六度', '大六度', '小七度', '大七度'];
+            const intervalNamesEn = ['Perfect Unison', 'Minor 2nd', 'Major 2nd', 'Minor 3rd', 'Major 3rd', 'Perfect 4th', 'Tritone', 'Perfect 5th', 'Minor 6th', 'Major 6th', 'Minor 7th', 'Major 7th'];
+            
+            const name = currentLang === 'zh' ? intervalNamesZh[dist] : intervalNamesEn[dist];
+            const unit = i18nData[currentLang].unit_semitones;
+
+            document.getElementById('interval-result').classList.remove('hidden');
+            document.getElementById('interval-name').textContent = name;
+            document.getElementById('interval-semitones').textContent = `${dist}`;
+            document.getElementById('interval-desc').textContent = ""; // Simplified
+            
+            const rootIndex = pianoNotes.findIndex(n => n.octave === 3 && notes.indexOf(n.note) === r);
+            highlightKeys([rootIndex, rootIndex + dist]);
+        }
+
+        function showScale() {
+            const rootName = document.getElementById('scale-root').value;
+            const type = document.getElementById('scale-type').value;
+            const rootIdx = notes.indexOf(rootName);
+            const pattern = scalePatterns[type];
+            const keyIndices = [];
+            const displayNotes = [];
+            
+            const pianoStartIndex = pianoNotes.findIndex(n => n.octave === 3 && n.note === rootName);
+            
+            pattern.forEach(interval => {
+                keyIndices.push(pianoStartIndex + interval);
+                displayNotes.push(notes[(rootIdx + interval) % 12]);
+            });
+            
+            const display = document.getElementById('scale-display');
+            display.innerHTML = displayNotes.map(n => `<span class="bg-emerald-100 text-emerald-800 px-2 py-1 rounded text-xs font-bold border border-emerald-200">${n}</span>`).join('');
+            highlightKeys(keyIndices);
+            updateScaleChart(type);
+        }
+
+        function setChordType(type) {
+            currentChordType = type;
+            renderChordTypeButtons(); // Re-render to update active state
+            updateChordVisuals();
+        }
+
+        function setInversion(inv) {
+            currentInversion = inv;
+            document.querySelectorAll('.inv-btn').forEach((btn, i) => {
+                if (i === inv) {
+                    btn.classList.remove('bg-slate-100', 'text-slate-600');
+                    btn.classList.add('bg-purple-600', 'text-white');
+                } else {
+                    btn.classList.add('bg-slate-100', 'text-slate-600');
+                    btn.classList.remove('bg-purple-600', 'text-white');
+                }
+            });
+            updateChordVisuals();
+        }
+
+        function updateChordVisuals() {
+            const rootIdx = notes.indexOf(currentChordRoot);
+            const formula = chordFormulas[currentChordType];
+            let intervals = [...formula.intervals];
+            
+            if (currentInversion === 1) { intervals[0] += 12; intervals.sort((a,b) => a-b); }
+            else if (currentInversion === 2) { intervals[0] += 12; intervals[1] += 12; intervals.sort((a,b) => a-b); }
+
+            const pianoStartIndex = pianoNotes.findIndex(n => n.octave === 3 && n.note === currentChordRoot);
+            const keyIndices = intervals.map(i => pianoStartIndex + i);
+            const displayNotes = intervals.map(i => notes[(rootIdx + i) % 12]);
+
+            document.getElementById('chord-name-display').textContent = `${currentChordRoot}${getChordSuffix(currentChordType)}`;
+            document.getElementById('chord-notes-display').innerHTML = displayNotes.map(n => `<span>${n}</span>`).join('');
+            
+            const desc = currentLang === 'zh' ? formula.desc_zh : formula.desc_en;
+            const invText = currentInversion === 0 ? '' : (currentLang === 'zh' ? ` (${currentInversion}转位)` : ` (Inv ${currentInversion})`);
+            document.getElementById('chord-formula-display').textContent = desc + invText;
+            
+            highlightKeys(keyIndices);
+        }
+
+        function getChordSuffix(type) {
+            const map = { 'major': '', 'minor': 'm', 'dim': 'dim', 'aug': 'aug', 'maj7': 'maj7', '7': '7', 'm7': 'm7' };
+            return map[type] || '';
+        }
+
+        // --- RHYTHM ---
+        let bpm = 60;
+        let isPlaying = false;
+        let intervalId = null;
+
+        function updateBPM(val) {
+            bpm = val;
+            document.getElementById('bpm-display').textContent = val;
+            if(isPlaying) { stopMetronome(); startMetronome(); }
+        }
+
+        function toggleMetronome() {
+            const btn = document.getElementById('play-btn');
+            if(isPlaying) {
+                stopMetronome();
+                btn.textContent = i18nData[currentLang].btn_play;
+                btn.classList.replace('bg-slate-600', 'bg-rose-600');
+            } else {
+                startMetronome();
+                btn.textContent = i18nData[currentLang].btn_stop;
+                btn.classList.replace('bg-rose-600', 'bg-slate-600');
+            }
+            isPlaying = !isPlaying;
+        }
+
+        function startMetronome() {
+            const ms = 60000 / bpm;
+            const indicator = document.getElementById('beat-light');
+            const flash = () => {
+                indicator.classList.add('active');
+                setTimeout(() => indicator.classList.remove('active'), 100);
+            };
+            flash();
+            intervalId = setInterval(flash, ms);
+        }
+
+        function stopMetronome() { clearInterval(intervalId); }
+
+        // --- API ---
+        async function callGemini(prompt) {
+            if (!apiKey) {
+                const msg = currentLang === 'zh' ? "请设置 API Key!" : "Please set API Key!";
+                alert(msg);
+                return null;
+            }
+            try {
+                const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+                });
+                if (!response.ok) throw new Error("API Error");
+                const data = await response.json();
+                return data.candidates?.[0]?.content?.parts?.[0]?.text;
+            } catch (error) {
+                console.error(error);
+                return null;
+            }
+        }
+
+        // --- AI FEATURES ---
+        function toggleAIChat() {
+            document.getElementById('ai-chat-window').classList.toggle('hidden');
+        }
+
+        function handleChatKey(e) { if(e.key === 'Enter') sendChatMessage(); }
+
+        async function sendChatMessage() {
+            const input = document.getElementById('chat-input');
+            const msg = input.value.trim();
+            if(!msg) return;
+            
+            const container = document.getElementById('chat-messages');
+            container.innerHTML += `<div class="flex gap-2 flex-row-reverse"><div class="w-6 h-6 rounded-full bg-slate-200 flex items-center justify-center text-xs">👤</div><div class="bg-blue-600 text-white p-2 rounded-l-lg rounded-br-lg text-sm">${msg}</div></div>`;
+            input.value = '';
+            container.scrollTop = container.scrollHeight;
+
+            const promptPrefix = i18nData[currentLang].ai_prompt_prefix;
+            const response = await callGemini(promptPrefix + msg);
+            
+            if(response) {
+                container.innerHTML += `<div class="flex gap-2"><div class="w-6 h-6 rounded-full bg-blue-100 flex items-center justify-center text-xs">🤖</div><div class="bg-white p-2 rounded-r-lg rounded-bl-lg border border-slate-100 text-sm text-slate-700 markdown-prose">${formatText(response)}</div></div>`;
+                container.scrollTop = container.scrollHeight;
+            }
+        }
+
+        async function analyzeChordAI() {
+            const container = document.getElementById('chord-ai-result');
+            const content = document.getElementById('chord-ai-content');
+            const loading = document.getElementById('chord-ai-loading');
+            container.classList.remove('hidden');
+            loading.classList.remove('hidden');
+            content.innerHTML = '';
+            
+            const chordName = `${currentChordRoot}${getChordSuffix(currentChordType)}`;
+            let prompt = "";
+            if (currentLang === 'zh') {
+                prompt = `分析和弦 ${chordName}。1. 情感色彩。 2. 流行歌曲常用进行例子。简洁回答。`;
+            } else {
+                prompt = `Analyze chord ${chordName}. 1. Emotional quality. 2. Common progressions. Concise.`;
+            }
+            
+            const res = await callGemini(prompt);
+            loading.classList.add('hidden');
+            if(res) content.innerHTML = formatText(res);
+            else content.innerHTML = "Error loading AI response.";
+        }
+
+        async function generateAIQuiz(type) {
+            const loading = document.getElementById(type === 'interval' ? 'interval-quiz-loading' : 'scale-quiz-loading');
+            const container = document.getElementById(type === 'interval' ? 'interval-quiz-container' : 'scale-quiz-container');
+            const content = document.getElementById(type === 'interval' ? 'interval-quiz-content' : 'scale-quiz-content');
+            const ansDiv = document.getElementById(type === 'interval' ? 'interval-quiz-answer' : 'scale-quiz-answer');
+            
+            container.classList.remove('hidden');
+            loading.classList.remove('hidden');
+            ansDiv.classList.add('hidden');
+            content.innerHTML = '';
+
+            let prompt = "";
+            if (currentLang === 'zh') {
+                prompt = `生成一道关于${type === 'interval' ? '音程' : '调式'}的单选题。格式：\n题目\nA\nB\nC\nD\n答案：[选项] 解析`;
+            } else {
+                prompt = `Generate 1 multiple choice question about Music ${type === 'interval' ? 'Intervals' : 'Scales'}. Format:\nQuestion\nA\nB\nC\nD\nAnswer: [Option] Explanation`;
+            }
+
+            const res = await callGemini(prompt);
+            loading.classList.add('hidden');
+            if (res) {
+                const parts = res.split(/答案：|Answer:/);
+                content.innerHTML = formatText(parts[0]);
+                ansDiv.innerHTML = formatText(parts.length > 1 ? (currentLang === 'zh' ? "答案：" : "Answer:") + parts[1] : "Check AI response");
+            } else {
+                content.innerHTML = "Error.";
+            }
+        }
+
+        function toggleQuizAnswer(type) {
+            document.getElementById(type === 'interval' ? 'interval-quiz-answer' : 'scale-quiz-answer').classList.toggle('hidden');
+        }
+
+        function formatText(text) {
+            return text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br>');
+        }
+
+        // --- CHARTS ---
+        let rhythmChartInstance = null;
+        function initRhythmChart() {
+            const ctx = document.getElementById('rhythmChart').getContext('2d');
+            rhythmChartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['1', '1/2', '1/4', '1/8', '1/16'],
+                    datasets: [{
+                        label: '拍数 (Beats)',
+                        data: [4, 2, 1, 0.5, 0.25],
+                        backgroundColor: 'rgba(244, 63, 94, 0.5)',
+                        borderColor: 'rgba(244, 63, 94, 1)',
+                        borderWidth: 1
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+            });
+        }
+
+        let scaleChartInstance = null;
+        function initScaleChart() {
+            const ctx = document.getElementById('scaleChart').getContext('2d');
+            scaleChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'],
+                    datasets: [{
+                        label: 'Semitones',
+                        data: [0, 2, 4, 5, 7, 9, 11, 12],
+                        borderColor: '#10b981',
+                        backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                        fill: true,
+                        tension: 0.1
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, scales: { y: { min: 0, max: 13 } } }
+            });
+        }
+
+        function updateScaleChart(type) {
+            if(!scaleChartInstance) return;
+            const data = type === 'major' ? [0, 2, 4, 5, 7, 9, 11, 12] : [0, 2, 3, 5, 7, 8, 10, 12];
+            scaleChartInstance.data.datasets[0].data = data;
+            scaleChartInstance.update();
+        }
+
+        // Run
+        init();
+
+    </script>
+</body>
+</html>
